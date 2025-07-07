@@ -5,9 +5,9 @@ namespace AeLa.Utilities.Eventful
 {
 	public static partial class Eventful
 	{
-		private static readonly Dictionary<string, List<Delegate>> listeners = new();
-		private static readonly Dictionary<string, List<Delegate>> listenersWithParams = new();
-		
+		private static readonly Dictionary<string, List<Delegate>> listeners = new(defaultDictCapacity);
+		private static readonly Dictionary<string, List<Delegate>> listenersWithParams = new(defaultDictCapacity);
+
 		/// <summary>
 		/// Sends an event without any parameters
 		/// </summary>
@@ -67,7 +67,7 @@ namespace AeLa.Utilities.Eventful
 				ExecuteActionQueue();
 			}
 		}
-		
+
 		/// <summary>
 		/// Adds a listener for event <paramref name="e"/>
 		/// </summary>
@@ -134,10 +134,10 @@ namespace AeLa.Utilities.Eventful
 			// queue add action to be executed after event invocation
 			if (invocationDepth > 0)
 			{
-				queuedActions.Enqueue(() => RemoveAllListeners(e));
+				queuedActions.Enqueue(DeferredJob.RemoveAll(e: e));
 				return;
 			}
-			
+
 			listeners.Remove(e);
 			listenersWithParams.Remove(e);
 		}

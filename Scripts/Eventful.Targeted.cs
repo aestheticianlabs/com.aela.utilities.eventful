@@ -22,7 +22,7 @@ namespace AeLa.Utilities.Eventful
 				Send(e);
 				return;
 			}
-			
+
 			if (!targetedListeners.TryGetValue(target, out var listeners)) return;
 			if (!listeners.TryGetValue(e, out var delegates)) return;
 
@@ -58,7 +58,7 @@ namespace AeLa.Utilities.Eventful
 				Send(e, args);
 				return;
 			}
-			
+
 			if (!targetedListenersWithParams.TryGetValue(target, out var listeners)) return;
 			if (!listeners.TryGetValue(e, out var delegates)) return;
 
@@ -90,10 +90,10 @@ namespace AeLa.Utilities.Eventful
 			// queue add action to be executed after event invocation
 			if (invocationDepth > 0)
 			{
-				queuedActions.Enqueue(() => AddListenerInternal(target, e, listener, targetsDict));
+				queuedActions.Enqueue(DeferredJob.Add(target, e, listener, targetsDict));
 				return;
 			}
-			
+
 			if (!target)
 			{
 				AddListenerInternal(
@@ -103,10 +103,10 @@ namespace AeLa.Utilities.Eventful
 
 				return;
 			}
-			
+
 			if (!targetsDict.ContainsKey(target))
 			{
-				targetsDict.Add(target, new ListenerDict());
+				targetsDict.Add(target, new(defaultDictCapacity));
 			}
 
 			AddListenerInternal(e, listener, targetsDict[target]);
@@ -150,10 +150,10 @@ namespace AeLa.Utilities.Eventful
 			// queue add action to be executed after event invocation
 			if (invocationDepth > 0)
 			{
-				queuedActions.Enqueue(() => RemoveListenerInternal(target, e, listener, targetedListeners));
+				queuedActions.Enqueue(DeferredJob.Remove(target, e, listener, targetedListeners));
 				return;
 			}
-			
+
 			if (!target)
 			{
 				RemoveListenerInternal(
@@ -217,10 +217,10 @@ namespace AeLa.Utilities.Eventful
 			// queue add action to be executed after event invocation
 			if (invocationDepth > 0)
 			{
-				queuedActions.Enqueue(() => RemoveAllListeners(target));
+				queuedActions.Enqueue(DeferredJob.RemoveAll(target));
 				return;
 			}
-			
+
 			targetedListeners.Remove(target);
 			targetedListenersWithParams.Remove(target);
 		}
@@ -235,10 +235,10 @@ namespace AeLa.Utilities.Eventful
 			// queue add action to be executed after event invocation
 			if (invocationDepth > 0)
 			{
-				queuedActions.Enqueue(() => RemoveAllListeners(target, e));
+				queuedActions.Enqueue(DeferredJob.RemoveAll(target, e));
 				return;
 			}
-			
+
 			if (targetedListeners.TryGetValue(target, out var listeners))
 			{
 				listeners.Remove(e);
