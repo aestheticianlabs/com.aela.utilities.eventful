@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using PooledListenerDict =
+	AeLa.Utilities.Eventful.PooledDictionary<string, System.Collections.Generic.List<System.Delegate>>;
 using ListenerDict = System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<System.Delegate>>;
 
 namespace AeLa.Utilities.Eventful
@@ -27,7 +29,7 @@ namespace AeLa.Utilities.Eventful
 			private GameObject target;
 			private string e;
 			private Delegate listener;
-			private Dictionary<GameObject, ListenerDict> targetedListeners;
+			private Dictionary<GameObject, PooledListenerDict> targetedListeners;
 			private ListenerDict dict;
 
 			public void Invoke()
@@ -75,7 +77,8 @@ namespace AeLa.Utilities.Eventful
 			}
 
 			public static DeferredJob Add(
-				GameObject target, string e, Delegate listener, Dictionary<GameObject, ListenerDict> targetedListeners
+				GameObject target, string e, Delegate listener,
+				Dictionary<GameObject, PooledListenerDict> targetedListeners
 			)
 			{
 				return new()
@@ -100,7 +103,8 @@ namespace AeLa.Utilities.Eventful
 			}
 
 			public static DeferredJob Remove(
-				GameObject target, string e, Delegate listener, Dictionary<GameObject, ListenerDict> targetedListeners
+				GameObject target, string e, Delegate listener,
+				Dictionary<GameObject, PooledListenerDict> targetedListeners
 			)
 			{
 				return new()

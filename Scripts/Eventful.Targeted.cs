@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using ListenerDict = System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<System.Delegate>>;
+using PooledListenerDict =
+	AeLa.Utilities.Eventful.PooledDictionary<string, System.Collections.Generic.List<System.Delegate>>;
 
 namespace AeLa.Utilities.Eventful
 {
 	public static partial class Eventful
 	{
-		private static readonly Dictionary<GameObject, ListenerDict> targetedListeners = new();
-		private static readonly Dictionary<GameObject, ListenerDict> targetedListenersWithParams = new();
+		// @formatter:off
+		private static readonly Dictionary<GameObject, PooledListenerDict> targetedListeners = new(defaultDictCapacity);
+		private static readonly Dictionary<GameObject, PooledListenerDict> targetedListenersWithParams = new(defaultDictCapacity);
+		// @formatter:on
 
 		/// <summary>
 		/// Sends an event without any parameters
@@ -24,7 +27,7 @@ namespace AeLa.Utilities.Eventful
 			}
 
 			if (!targetedListeners.TryGetValue(target, out var listeners)) return;
-			if (!listeners.TryGetValue(e, out var delegates)) return;
+			if (!listeners.Dictionary.TryGetValue(e, out var delegates)) return;
 
 			invocationDepth++;
 			try
@@ -60,7 +63,7 @@ namespace AeLa.Utilities.Eventful
 			}
 
 			if (!targetedListenersWithParams.TryGetValue(target, out var listeners)) return;
-			if (!listeners.TryGetValue(e, out var delegates)) return;
+			if (!listeners.Dictionary.TryGetValue(e, out var delegates)) return;
 
 			invocationDepth++;
 			try
@@ -84,7 +87,7 @@ namespace AeLa.Utilities.Eventful
 		}
 
 		private static void AddListenerInternal(
-			GameObject target, string e, Delegate listener, Dictionary<GameObject, ListenerDict> targetsDict
+			GameObject target, string e, Delegate listener, Dictionary<GameObject, PooledListenerDict> targetsDict
 		)
 		{
 			// queue add action to be executed after event invocation
@@ -96,20 +99,17 @@ namespace AeLa.Utilities.Eventful
 
 			if (!target)
 			{
-				AddListenerInternal(
-					e, listener,
-					targetedListeners == targetedListenersWithParams ? listenersWithParams : listeners
-				);
+				AddListenerInternal(e, listener, listeners);
 
 				return;
 			}
 
 			if (!targetsDict.ContainsKey(target))
 			{
-				targetsDict.Add(target, new(defaultDictCapacity));
+				targetsDict.Add(target, PooledListenerDict.Get());
 			}
 
-			AddListenerInternal(e, listener, targetsDict[target]);
+			AddListenerInternal(e, listener, targetsDict[target].Dictionary);
 		}
 
 		/// <summary>
@@ -144,7 +144,7 @@ namespace AeLa.Utilities.Eventful
 			AddListenerInternal(target, e, listener, targetedListenersWithParams);
 
 		private static void RemoveListenerInternal(
-			GameObject target, string e, Delegate listener, Dictionary<GameObject, ListenerDict> targetedListeners
+			GameObject target, string e, Delegate listener, Dictionary<GameObject, PooledListenerDict> targetedListeners
 		)
 		{
 			// queue add action to be executed after event invocation
@@ -166,12 +166,13 @@ namespace AeLa.Utilities.Eventful
 
 			if (!targetedListeners.TryGetValue(target, out var listeners)) return;
 
-			RemoveListenerInternal(e, listener, listeners);
+			RemoveListenerInternal(e, listener, listeners.Dictionary);
 
 			// release target reference
-			if (listeners.Count == 0)
+			if (listeners.Dictionary.Count == 0)
 			{
 				targetedListeners.Remove(target);
+				listeners.Dispose();
 			}
 		}
 
@@ -241,14 +242,22 @@ namespace AeLa.Utilities.Eventful
 
 			if (targetedListeners.TryGetValue(target, out var listeners))
 			{
-				listeners.Remove(e);
-				if (listeners.Count == 0) targetedListeners.Remove(target);
+				listeners.Dictionary.Remove(e);
+				if (listeners.Dictionary.Count == 0)
+				{
+					targetedListeners.Remove(target);
+					listeners.Dispose();
+				}
 			}
 
 			if (targetedListenersWithParams.TryGetValue(target, out listeners))
 			{
-				listeners.Remove(e);
-				if (listeners.Count == 0) targetedListenersWithParams.Remove(target);
+				listeners.Dictionary.Remove(e);
+				if (listeners.Dictionary.Count == 0)
+				{
+					targetedListenersWithParams.Remove(target);
+					listeners.Dispose();
+				}
 			}
 		}
 	}
