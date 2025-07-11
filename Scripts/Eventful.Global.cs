@@ -5,8 +5,8 @@ namespace AeLa.Utilities.Eventful
 {
 	public static partial class Eventful
 	{
-		private static readonly Dictionary<string, List<Delegate>> listeners = new(defaultDictCapacity);
-		private static readonly Dictionary<string, List<Delegate>> listenersWithParams = new(defaultDictCapacity);
+		private static readonly Dictionary<string, PooledList<Delegate>> listeners = new(defaultDictCapacity);
+		private static readonly Dictionary<string, PooledList<Delegate>> listenersWithParams = new(defaultDictCapacity);
 
 		/// <summary>
 		/// Sends an event without any parameters
@@ -20,7 +20,7 @@ namespace AeLa.Utilities.Eventful
 
 			try
 			{
-				foreach (var del in listeners[e])
+				foreach (var del in listeners[e].List)
 				{
 					del.DynamicInvoke();
 				}
@@ -49,7 +49,7 @@ namespace AeLa.Utilities.Eventful
 
 				try
 				{
-					foreach (var del in listeners)
+					foreach (var del in listeners.List)
 					{
 						del.DynamicInvoke(args);
 					}

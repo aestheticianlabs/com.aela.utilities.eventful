@@ -1,8 +1,9 @@
+// @formatter:off
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using PooledListenerDict =
-	AeLa.Utilities.Eventful.PooledDictionary<string, System.Collections.Generic.List<System.Delegate>>;
+using PooledListenerDict = AeLa.Utilities.Eventful.PooledDictionary<string, AeLa.Utilities.Eventful.PooledList<System.Delegate>>;
+// @formatter:on
 
 namespace AeLa.Utilities.Eventful
 {
@@ -32,7 +33,7 @@ namespace AeLa.Utilities.Eventful
 			invocationDepth++;
 			try
 			{
-				foreach (var del in delegates)
+				foreach (var del in delegates.List)
 				{
 					del.DynamicInvoke();
 				}
@@ -68,7 +69,7 @@ namespace AeLa.Utilities.Eventful
 			invocationDepth++;
 			try
 			{
-				foreach (var del in delegates)
+				foreach (var del in delegates.List)
 				{
 					del.DynamicInvoke(args);
 				}

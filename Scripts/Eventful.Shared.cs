@@ -1,9 +1,10 @@
+// @formatter:off
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using PooledListenerDict =
-	AeLa.Utilities.Eventful.PooledDictionary<string, System.Collections.Generic.List<System.Delegate>>;
-using ListenerDict = System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<System.Delegate>>;
+using PooledListenerDict = AeLa.Utilities.Eventful.PooledDictionary<string, AeLa.Utilities.Eventful.PooledList<System.Delegate>>;
+using ListenerDict = System.Collections.Generic.Dictionary<string, AeLa.Utilities.Eventful.PooledList<System.Delegate>>;
+// @formatter:on
 
 namespace AeLa.Utilities.Eventful
 {
@@ -139,10 +140,10 @@ namespace AeLa.Utilities.Eventful
 
 			if (!dict.ContainsKey(e))
 			{
-				dict.Add(e, new(defaultInvocationListCapacity));
+				dict.Add(e, PooledList<Delegate>.Get());
 			}
 
-			dict[e].Add(listener);
+			dict[e].List.Add(listener);
 		}
 
 		private static void RemoveListenerInternal(string e, Delegate listener, ListenerDict dict)
@@ -154,15 +155,16 @@ namespace AeLa.Utilities.Eventful
 				return;
 			}
 
-			if (!dict.TryGetValue(e, out var list) || !list.Remove(listener))
+			if (!dict.TryGetValue(e, out var list) || !list.List.Remove(listener))
 			{
 				Logging.Warn($"Could not remove listener for event {e} because it is not registered.");
 				return;
 			}
 
-			if (list.Count == 0)
+			if (list.List.Count == 0)
 			{
 				dict.Remove(e);
+				list.Dispose();
 			}
 		}
 
