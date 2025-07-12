@@ -57,7 +57,7 @@ namespace AeLa.Utilities.Eventful
 		/// <param name="args">The parameters to send with the event</param>
 		public static void Send(GameObject target, string e, params object[] args)
 		{
-			if (!target)
+			if (target is null)
 			{
 				Send(e, args);
 				return;
@@ -98,7 +98,7 @@ namespace AeLa.Utilities.Eventful
 				return;
 			}
 
-			if (!target)
+			if (target is null)
 			{
 				AddListenerInternal(e, listener, listeners);
 
@@ -148,14 +148,14 @@ namespace AeLa.Utilities.Eventful
 			GameObject target, string e, Delegate listener, Dictionary<GameObject, PooledListenerDict> targetedListeners
 		)
 		{
-			// queue add action to be executed after event invocation
+			// queue remove action to be executed after event invocation
 			if (invocationDepth > 0)
 			{
 				queuedActions.Enqueue(DeferredJob.Remove(target, e, listener, targetedListeners));
 				return;
 			}
 
-			if (!target)
+			if (target is null)
 			{
 				RemoveListenerInternal(
 					e, listener,

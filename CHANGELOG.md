@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Fixed
 
 - Reduced GC allocations
+- Check `target` by null not Unity is destroyed bool check. This should prevent leaked managed shells and fix warnings
+	when trying to remove a listener with a destroyed target.
 
 ## [1.2.2] - 2025-03-25
 
