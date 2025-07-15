@@ -57,7 +57,7 @@ namespace AeLa.Utilities.Eventful
 		/// <param name="args">The parameters to send with the event</param>
 		public static void Send(GameObject target, string e, params object[] args)
 		{
-			if (target is null)
+			if (!target)
 			{
 				Send(e, args);
 				return;
@@ -98,7 +98,7 @@ namespace AeLa.Utilities.Eventful
 				return;
 			}
 
-			if (target is null)
+			if (!target)
 			{
 				AddListenerInternal(e, listener, listeners);
 
@@ -155,7 +155,8 @@ namespace AeLa.Utilities.Eventful
 				return;
 			}
 
-			if (target is null)
+			// is null check prevents leaked managed shells when target has been destroyed but we're still tracking it
+			if (!target && target is null)
 			{
 				RemoveListenerInternal(
 					e, listener,
