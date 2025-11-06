@@ -27,7 +27,7 @@ namespace AeLa.Utilities.Eventful.Tests
 			// this should fail silently
 			Eventful.Send(e);
 
-			Eventful.AddListener( "notOurEvent", () => {});
+			Eventful.AddListener("notOurEvent", () => { });
 
 			// this should fail silently
 			Eventful.Send(e);
@@ -84,6 +84,45 @@ namespace AeLa.Utilities.Eventful.Tests
 		}
 
 		[Test]
+		public void RemoveAllListeners()
+		{
+			const string e1 = "event1";
+			const string e2 = "event2";
+			var callCount = 0;
+
+			const int listeners1 = 3;
+			const int listeners2 = 5;
+
+			for (int i = 0; i < listeners1; i++)
+			{
+				Eventful.AddListener(e1, () => callCount++);
+			}
+
+			for (int i = 0; i < listeners2; i++)
+			{
+				Eventful.AddListener(e2, () => callCount++);
+			}
+
+			Eventful.Send(e1);
+			Eventful.Send(e2);
+
+			Eventful.RemoveAllListeners();
+
+			Eventful.Send(e1);
+			Eventful.Send(e2);
+
+			switch (callCount)
+			{
+				case < listeners1 + listeners2:
+					Assert.Inconclusive("Not all listeners called");
+					break;
+				case > listeners1 + listeners2:
+					Assert.Fail("Listeners called more than once (possibly not removed)");
+					break;
+			}
+		}
+
+		[Test]
 		public void ModifyCallbacksDuringInvoke()
 		{
 			// add a listener to the event that removes itself during invocation
@@ -97,22 +136,22 @@ namespace AeLa.Utilities.Eventful.Tests
 				queuedListenerCalls++;
 				Eventful.RemoveAllListeners(eventName);
 			}
-			
+
 			void Listener()
 			{
 				calls++;
 				Eventful.RemoveListener(eventName, Listener);
 				Eventful.AddListener(eventName, QueuedListener);
 			}
-			
+
 			Eventful.AddListener(eventName, Listener);
 			Eventful.Send(eventName);
 			Eventful.Send(eventName);
 			Eventful.Send(eventName);
-			
+
 			Assert.AreEqual(calls, 1);
 			Assert.AreEqual(queuedListenerCalls, 1);
-			
+
 			Eventful.RemoveAllListeners();
 		}
 	}
