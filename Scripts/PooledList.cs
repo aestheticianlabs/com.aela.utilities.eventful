@@ -4,7 +4,7 @@ using UnityEngine.Pool;
 
 namespace AeLa.Utilities.Eventful
 {
-	public struct PooledList<TItem> : IDisposable
+	public class PooledList<TItem> : IDisposable
 	{
 		public List<TItem> List { get; private set; }
 

@@ -1,8 +1,10 @@
-// @formatter:off
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using PooledListenerDict = AeLa.Utilities.Eventful.PooledDictionary<string, AeLa.Utilities.Eventful.PooledList<System.Delegate>>;
+
+// @formatter:off
+using PooledParamlessListenerDict = AeLa.Utilities.Eventful.PooledDictionary<string, AeLa.Utilities.Eventful.EventList>;
+using PooledTypedListenerDict = AeLa.Utilities.Eventful.PooledDictionary<System.Type, object>;
 // @formatter:on
 
 namespace AeLa.Utilities.Eventful
@@ -10,8 +12,8 @@ namespace AeLa.Utilities.Eventful
 	public static partial class Eventful
 	{
 		// @formatter:off
-		private static readonly Dictionary<GameObject, PooledListenerDict> targetedListeners = new(defaultDictCapacity);
-		private static readonly Dictionary<GameObject, PooledListenerDict> targetedListenersWithParams = new(defaultDictCapacity);
+		private static readonly Dictionary<GameObject, PooledParamlessListenerDict> targetedParamlessListeners = new(Constants.DefaultDictCapacity);
+		private static readonly Dictionary<GameObject, PooledTypedListenerDict> targetedTypedListeners = new(Constants.DefaultDictCapacity);
 		// @formatter:on
 
 		/// <summary>
@@ -27,189 +29,99 @@ namespace AeLa.Utilities.Eventful
 				return;
 			}
 
-			if (!targetedListeners.TryGetValue(target, out var listeners)) return;
-			if (!listeners.Dictionary.TryGetValue(e, out var delegates)) return;
+			if (!targetedParamlessListeners.TryGetValue(target, out var listeners)) return;
 
-			invocationDepth++;
-			try
-			{
-				foreach (var del in delegates.List)
-				{
-					del.DynamicInvoke();
-				}
-			}
-			finally
-			{
-				invocationDepth--;
-			}
-
-			if (invocationDepth == 0)
-			{
-				ExecuteActionQueue();
-			}
+			SendInternal(e, listeners.Dictionary);
 		}
 
-		/// <summary>
-		/// Sends an event with parameters
-		/// </summary>
-		/// <param name="target">The target for this event</param>
-		/// <param name="e">The name of the event to send</param>
-		/// <param name="args">The parameters to send with the event</param>
-		public static void Send(GameObject target, string e, params object[] args)
+		public static void Send<TEvent>(GameObject target, TEvent e) where TEvent : struct
 		{
 			if (!target)
 			{
-				Send(e, args);
+				Send(e);
 				return;
 			}
 
-			if (!targetedListenersWithParams.TryGetValue(target, out var listeners)) return;
-			if (!listeners.Dictionary.TryGetValue(e, out var delegates)) return;
+			if (!targetedTypedListeners.TryGetValue(target, out var listeners)) return;
 
-			invocationDepth++;
-			try
-			{
-				foreach (var del in delegates.List)
-				{
-					del.DynamicInvoke(args);
-				}
-			}
-			finally
-			{
-				invocationDepth--;
-			}
-
-			Send(target, e);
-
-			if (invocationDepth == 0)
-			{
-				ExecuteActionQueue();
-			}
+			SendInternal(e, listeners.Dictionary);
 		}
 
-		private static void AddListenerInternal(
-			GameObject target, string e, Delegate listener, Dictionary<GameObject, PooledListenerDict> targetsDict
-		)
+		public static void AddListener(GameObject target, string e, Action listener)
 		{
-			// queue add action to be executed after event invocation
-			if (invocationDepth > 0)
-			{
-				queuedActions.Enqueue(DeferredJob.Add(target, e, listener, targetsDict));
-				return;
-			}
-
 			if (!target)
 			{
-				AddListenerInternal(e, listener, listeners);
-
+				AddListenerInternal(e, listener, paramlessListeners);
 				return;
 			}
 
-			if (!targetsDict.ContainsKey(target))
+			if (!targetedParamlessListeners.TryGetValue(target, out var pooledDict))
 			{
-				targetsDict.Add(target, PooledListenerDict.Get());
+				pooledDict = PooledParamlessListenerDict.Get();
+				targetedParamlessListeners.Add(target, pooledDict);
 			}
 
-			AddListenerInternal(e, listener, targetsDict[target].Dictionary);
+			AddListenerInternal(e, listener, pooledDict.Dictionary);
 		}
 
-		/// <summary>
-		/// Adds a listener for event <paramref name="e"/>
-		/// </summary>
-		/// <param name="target">The target for this event</param>
-		/// <param name="e">The event to listen for</param>
-		/// <param name="listener">The function to be called when <paramref name="e"/> is sent</param>
-		public static void AddListener(GameObject target, string e, Action listener) =>
-			AddListenerInternal(target, e, listener, targetedListeners);
-
-		/// <inheritdoc cref="AddListener(GameObject, string, Action)"/>
-		public static void AddListener<T>(GameObject target, string e, Action<T> listener) =>
-			AddListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		/// <inheritdoc cref="AddListener(GameObject, string, Action)"/>
-		public static void AddListener<T1, T2>(GameObject target, string e, Action<T1, T2> listener) =>
-			AddListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		/// <inheritdoc cref="AddListener(GameObject, string, Action)"/>
-		public static void AddListener<T1, T2, T3>(GameObject target, string e, Action<T1, T2, T3> listener) =>
-			AddListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		/// <inheritdoc cref="AddListener(GameObject, string, Action)"/>
-		public static void AddListener<T1, T2, T3, T4>(GameObject target, string e, Action<T1, T2, T3, T4> listener) =>
-			AddListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		/// <inheritdoc cref="AddListener(GameObject, string, Action)"/>
-		public static void AddListener<T1, T2, T3, T4, T5>(
-			GameObject target, string e, Action<T1, T2, T3, T4, T5> listener
-		) =>
-			AddListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		private static void RemoveListenerInternal(
-			GameObject target, string e, Delegate listener, Dictionary<GameObject, PooledListenerDict> targetedListeners
-		)
+		public static void AddListener<TEvent>(GameObject target, Action<TEvent> listener) where TEvent : struct
 		{
-			// queue remove action to be executed after event invocation
-			if (invocationDepth > 0)
+			if (!target)
 			{
-				queuedActions.Enqueue(DeferredJob.Remove(target, e, listener, targetedListeners));
+				AddListenerInternal(listener, typedListeners);
 				return;
 			}
 
+			if (!targetedTypedListeners.TryGetValue(target, out var pooledDict))
+			{
+				pooledDict = PooledTypedListenerDict.Get();
+				targetedTypedListeners.Add(target, pooledDict);
+			}
+
+			AddListenerInternal(listener, pooledDict.Dictionary);
+		}
+
+		public static void RemoveListener(GameObject target, string e, Action listener)
+		{
 			// is null check prevents leaked managed shells when target has been destroyed but we're still tracking it
 			if (!target && target is null)
 			{
-				RemoveListenerInternal(
-					e, listener,
-					targetedListeners == targetedListenersWithParams ? listenersWithParams : Eventful.listeners
-				);
-
+				RemoveListenerInternal(e, listener, paramlessListeners);
 				return;
 			}
 
-			if (!targetedListeners.TryGetValue(target, out var listeners)) return;
+			if (!targetedParamlessListeners.TryGetValue(target, out var listeners)) return;
 
 			RemoveListenerInternal(e, listener, listeners.Dictionary);
 
-			// release target reference
+			// release target reference if it has no listeners
 			if (listeners.Dictionary.Count == 0)
 			{
-				targetedListeners.Remove(target);
+				targetedParamlessListeners.Remove(target);
 				listeners.Dispose();
 			}
 		}
 
-		/// <summary>
-		/// Removes the <paramref name="listener"/> for event <paramref name="e"/>
-		/// </summary>
-		/// <param name="target">The target for this event</param>
-		/// <param name="e">The event to stop listening for</param>
-		/// <param name="listener">The listener to remove</param>
-		public static void RemoveListener(GameObject target, string e, Action listener) =>
-			RemoveListenerInternal(target, e, listener, targetedListeners);
+		public static void RemoveListener<TEvent>(GameObject target, Action<TEvent> listener) where TEvent : struct
+		{
+			// is null check prevents leaked managed shells when target has been destroyed but we're still tracking it
+			if (!target && target is null)
+			{
+				RemoveListenerInternal(listener, typedListeners);
+				return;
+			}
 
-		/// <inheritdoc cref="RemoveListener(GameObject, string, Action)"/>
-		public static void RemoveListener<T>(GameObject target, string e, Action<T> listener) =>
-			RemoveListenerInternal(target, e, listener, targetedListenersWithParams);
+			if (!targetedTypedListeners.TryGetValue(target, out var listeners)) return;
 
-		/// <inheritdoc cref="RemoveListener(GameObject, string, Action)"/>
-		public static void RemoveListener<T1, T2>(GameObject target, string e, Action<T1, T2> listener) =>
-			RemoveListenerInternal(target, e, listener, targetedListenersWithParams);
+			RemoveListenerInternal(listener, listeners.Dictionary);
 
-		/// <inheritdoc cref="RemoveListener(GameObject, string, Action)"/>
-		public static void RemoveListener<T1, T2, T3>(GameObject target, string e, Action<T1, T2, T3> listener) =>
-			RemoveListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		/// <inheritdoc cref="RemoveListener(GameObject, string, Action)"/>
-		public static void RemoveListener<T1, T2, T3, T4>(
-			GameObject target, string e, Action<T1, T2, T3, T4> listener
-		) =>
-			RemoveListenerInternal(target, e, listener, targetedListenersWithParams);
-
-		/// <inheritdoc cref="RemoveListener(GameObject, string, Action)"/>
-		public static void RemoveListener<T1, T2, T3, T4, T5>(
-			GameObject target, string e, Action<T1, T2, T3, T4, T5> listener
-		) =>
-			RemoveListenerInternal(target, e, listener, targetedListenersWithParams);
+			// release target reference if it has no listeners
+			if (listeners.Dictionary.Count == 0)
+			{
+				targetedParamlessListeners.Remove(target);
+				listeners.Dispose();
+			}
+		}
 
 		/// <summary>
 		/// Removes all listeners for the provided target
@@ -217,15 +129,17 @@ namespace AeLa.Utilities.Eventful
 		/// <param name="target">The target to remove listeners for</param>
 		public static void RemoveAllListeners(GameObject target)
 		{
-			// queue add action to be executed after event invocation
-			if (invocationDepth > 0)
+			if (targetedParamlessListeners.TryGetValue(target, out var paramlessListeners))
 			{
-				queuedActions.Enqueue(DeferredJob.RemoveAll(target));
-				return;
+				RemoveAllListenersInternal(paramlessListeners.Dictionary);
+				targetedParamlessListeners.Remove(target);
 			}
 
-			targetedListeners.Remove(target);
-			targetedListenersWithParams.Remove(target);
+			if (targetedTypedListeners.TryGetValue(target, out var typedListeners))
+			{
+				RemoveAllListenersInternal(typedListeners.Dictionary);
+				targetedTypedListeners.Remove(target);
+			}
 		}
 
 		/// <summary>
@@ -235,32 +149,47 @@ namespace AeLa.Utilities.Eventful
 		/// <param name="e">The event name</param>
 		public static void RemoveAllListeners(GameObject target, string e)
 		{
-			// queue add action to be executed after event invocation
-			if (invocationDepth > 0)
+			if (!targetedParamlessListeners.TryGetValue(target, out var listeners)) return;
+			RemoveAllListenersInternal(e, listeners.Dictionary);
+
+			if (listeners.Dictionary.Count == 0)
 			{
-				queuedActions.Enqueue(DeferredJob.RemoveAll(target, e));
-				return;
+				targetedParamlessListeners.Remove(target);
+				listeners.Dispose();
+			}
+		}
+
+		public static void RemoveAllListeners<TEvent>(GameObject target) where TEvent : struct
+		{
+			if (!targetedTypedListeners.TryGetValue(target, out var listeners)) return;
+			RemoveAllListenersInternal(listeners.Dictionary);
+			if (listeners.Dictionary.Count == 0)
+			{
+				targetedTypedListeners.Remove(target);
+				listeners.Dispose();
+			}
+		}
+
+		private static void ClearDict(Dictionary<GameObject, PooledParamlessListenerDict> dict)
+		{
+			foreach (var listeners in dict.Values)
+			{
+				ClearDict(listeners.Dictionary);
+				listeners.Dispose();
 			}
 
-			if (targetedListeners.TryGetValue(target, out var listeners))
+			dict.Clear();
+		}
+
+		private static void ClearDict(Dictionary<GameObject, PooledTypedListenerDict> dict)
+		{
+			foreach (var listeners in dict.Values)
 			{
-				listeners.Dictionary.Remove(e);
-				if (listeners.Dictionary.Count == 0)
-				{
-					targetedListeners.Remove(target);
-					listeners.Dispose();
-				}
+				ClearDict(listeners.Dictionary);
+				listeners.Dispose();
 			}
 
-			if (targetedListenersWithParams.TryGetValue(target, out listeners))
-			{
-				listeners.Dictionary.Remove(e);
-				if (listeners.Dictionary.Count == 0)
-				{
-					targetedListenersWithParams.Remove(target);
-					listeners.Dispose();
-				}
-			}
+			dict.Clear();
 		}
 	}
 }

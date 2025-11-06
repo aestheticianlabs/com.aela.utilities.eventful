@@ -1,171 +1,175 @@
 // @formatter:off
 using System;
 using System.Collections.Generic;
-using UnityEngine;
-using PooledListenerDict = AeLa.Utilities.Eventful.PooledDictionary<string, AeLa.Utilities.Eventful.PooledList<System.Delegate>>;
-using ListenerDict = System.Collections.Generic.Dictionary<string, AeLa.Utilities.Eventful.PooledList<System.Delegate>>;
+using ParamlessListenerDict = System.Collections.Generic.Dictionary<string, AeLa.Utilities.Eventful.EventList>;
+using TypedListenerDict = System.Collections.Generic.Dictionary<System.Type, object>;
 // @formatter:on
 
 namespace AeLa.Utilities.Eventful
 {
 	public static partial class Eventful
 	{
-		private const int defaultDictCapacity = 2048;
-		private const int defaultInvocationListCapacity = 1024;
-		private const int defaultQueuedActionsCapacity = 1024;
+		private static readonly HashSet<(string, ParamlessListenerDict)> paramlessRemoveAllJobs = new();
+		private static readonly HashSet<(Type, TypedListenerDict)> typedRemoveAllJobs = new();
+		private static readonly HashSet<object> dictsInvoking = new();
 
-		private static readonly Queue<DeferredJob> queuedActions = new(defaultQueuedActionsCapacity);
-		private static int invocationDepth;
-
-		private enum ListenerOperationMode
+		private static void ExecuteDeferredActions(string e, ParamlessListenerDict dict)
 		{
-			Add,
-			Remove,
-			RemoveAll
+			if (paramlessRemoveAllJobs.Remove((e, dict))) RemoveAllListenersInternal(e, dict);
+			if (paramlessRemoveAllJobs.Remove((null, dict))) RemoveAllListenersInternal(dict);
 		}
 
-		private struct DeferredJob
+		private static void ExecuteDeferredActions<TEvent>(TypedListenerDict dict) where TEvent : struct
 		{
-			private ListenerOperationMode mode;
-			private GameObject target;
-			private string e;
-			private Delegate listener;
-			private Dictionary<GameObject, PooledListenerDict> targetedListeners;
-			private ListenerDict dict;
-
-			public void Invoke()
-			{
-				switch (mode)
-				{
-					case ListenerOperationMode.Add when target is not null:
-						AddListenerInternal(target, e, listener, targetedListeners);
-						break;
-					case ListenerOperationMode.Add:
-						AddListenerInternal(e, listener, dict);
-						break;
-					case ListenerOperationMode.Remove when target is not null:
-						RemoveListenerInternal(target, e, listener, targetedListeners);
-						break;
-					case ListenerOperationMode.Remove:
-						RemoveListenerInternal(e, listener, dict);
-						break;
-					case ListenerOperationMode.RemoveAll when target is not null && e == null:
-						RemoveAllListeners(target);
-						break;
-					case ListenerOperationMode.RemoveAll when target is null && e != null:
-						RemoveAllListeners(e);
-						break;
-					case ListenerOperationMode.RemoveAll when target is not null && e != null:
-						RemoveAllListeners(target, e);
-						break;
-					case ListenerOperationMode.RemoveAll:
-						RemoveAllListeners();
-						break;
-					default:
-						throw new ArgumentOutOfRangeException();
-				}
-			}
-
-			public static DeferredJob Add(string e, Delegate listener, ListenerDict dict)
-			{
-				return new()
-				{
-					mode = ListenerOperationMode.Add,
-					e = e,
-					listener = listener,
-					dict = dict
-				};
-			}
-
-			public static DeferredJob Add(
-				GameObject target, string e, Delegate listener,
-				Dictionary<GameObject, PooledListenerDict> targetedListeners
-			)
-			{
-				return new()
-				{
-					mode = ListenerOperationMode.Add,
-					target = target,
-					e = e,
-					listener = listener,
-					targetedListeners = targetedListeners
-				};
-			}
-
-			public static DeferredJob Remove(string e, Delegate listener, ListenerDict dict)
-			{
-				return new()
-				{
-					mode = ListenerOperationMode.Remove,
-					e = e,
-					listener = listener,
-					dict = dict
-				};
-			}
-
-			public static DeferredJob Remove(
-				GameObject target, string e, Delegate listener,
-				Dictionary<GameObject, PooledListenerDict> targetedListeners
-			)
-			{
-				return new()
-				{
-					mode = ListenerOperationMode.Remove,
-					target = target,
-					e = e,
-					listener = listener,
-					targetedListeners = targetedListeners
-				};
-			}
-
-			public static DeferredJob RemoveAll(GameObject target = null, string e = null)
-			{
-				return new()
-				{
-					mode = ListenerOperationMode.RemoveAll,
-					e = e,
-					target = target
-				};
-			}
+			if (typedRemoveAllJobs.Remove((typeof(TEvent), dict))) RemoveAllListenersInternal<TEvent>(dict);
+			if (typedRemoveAllJobs.Remove((null, dict))) RemoveAllListenersInternal(dict);
 		}
 
-		private static void AddListenerInternal(string e, Delegate listener, ListenerDict dict)
+		private static void SendInternal(string e, ParamlessListenerDict dict)
 		{
-			// queue add action to be executed after event invocation
-			if (invocationDepth > 0)
-			{
-				queuedActions.Enqueue(DeferredJob.Add(e, listener, dict));
-				return;
-			}
+			if (!TryGetEventList(e, dict, out var list)) return;
 
-			if (!dict.ContainsKey(e))
-			{
-				dict.Add(e, PooledList<Delegate>.Get());
-			}
+			dictsInvoking.Add(dict);
 
-			dict[e].List.Add(listener);
+			list.Send();
+
+			dictsInvoking.Remove(dict);
+			ExecuteDeferredActions(e, dict);
 		}
 
-		private static void RemoveListenerInternal(string e, Delegate listener, ListenerDict dict)
+		private static void SendInternal<TEvent>(TEvent e, TypedListenerDict dict) where TEvent : struct
 		{
-			// queue add action to be executed after event invocation
-			if (invocationDepth > 0)
-			{
-				queuedActions.Enqueue(DeferredJob.Remove(e, listener, dict));
-				return;
-			}
+			if (!TryGetEventList<TEvent>(dict, out var list)) return;
 
-			if (!dict.TryGetValue(e, out var list) || !list.List.Remove(listener))
+			dictsInvoking.Add(dict);
+
+			list.Send(e);
+
+			dictsInvoking.Remove(dict);
+			ExecuteDeferredActions<TEvent>(dict);
+		}
+
+		private static void AddListenerInternal(string e, Action listener, ParamlessListenerDict dict)
+		{
+			GetOrCreateEventList(e, dict).Add(listener);
+		}
+
+		private static void AddListenerInternal<TEvent>(Action<TEvent> listener, TypedListenerDict dict)
+			where TEvent : struct
+		{
+			GetOrCreateEventList<TEvent>(dict).Add(listener);
+		}
+
+		private static void RemoveListenerInternal(string e, Action listener, ParamlessListenerDict dict)
+		{
+			if (!TryGetEventList(e, dict, out var list) || !list.Remove(listener))
 			{
 				Logging.Warn($"Could not remove listener for event {e} because it is not registered.");
 				return;
 			}
 
-			if (list.List.Count == 0)
+			if (DisposeIfEmpty(list))
 			{
 				dict.Remove(e);
+			}
+		}
+
+		private static void RemoveListenerInternal<TEvent>(Action<TEvent> listener, TypedListenerDict dict)
+			where TEvent : struct
+		{
+			var e = typeof(TEvent);
+			if (!TryGetEventList<TEvent>(dict, out var list) || !list.Remove(listener))
+			{
+				Logging.Warn($"Could not remove listener for event {typeof(TEvent)} because it is not registered.");
+				return;
+			}
+
+			if (DisposeIfEmpty(list))
+			{
+				dict.Remove(e);
+			}
+		}
+
+		private static void RemoveAllListenersInternal(string e, ParamlessListenerDict dict)
+		{
+			if (!TryGetEventList(e, dict, out var list))
+			{
+				return;
+			}
+
+			if (list.IsInvoking)
+			{
+				paramlessRemoveAllJobs.Add((e, dict));
+				return;
+			}
+
+			list.Dispose();
+			dict.Remove(e);
+		}
+
+		private static void RemoveAllListenersInternal<TEvent>(TypedListenerDict dict) where TEvent : struct
+		{
+			if (!TryGetEventList<TEvent>(dict, out var list))
+			{
+				return;
+			}
+
+			if (list.IsInvoking)
+			{
+				typedRemoveAllJobs.Add((typeof(TEvent), dict));
+				return;
+			}
+
+			list.Dispose();
+			dict.Remove(typeof(TEvent));
+		}
+
+		private static void RemoveAllListenersInternal(ParamlessListenerDict dict)
+		{
+			if (dictsInvoking.Contains(dict))
+			{
+				paramlessRemoveAllJobs.Add((null, dict));
+				return;
+			}
+
+			foreach (var list in dict.Values)
+			{
+				if (list.IsInvoking)
+				{
+					throw new InvalidOperationException($"Can not remove all listeners while event list is being invoked");
+				}
+
 				list.Dispose();
 			}
+
+			dict.Clear();
+		}
+
+		private static void RemoveAllListenersInternal(TypedListenerDict dict)
+		{
+			if (dictsInvoking.Contains(dict))
+			{
+				typedRemoveAllJobs.Add((null, dict));
+				return;
+			}
+
+			foreach (var listObj in dict.Values)
+			{
+				((IDisposable)listObj).Dispose();
+			}
+
+			dict.Clear();
+		}
+
+		private static bool DisposeIfEmpty(IEventList list)
+		{
+			if (list.IsEmpty)
+			{
+				list.Dispose();
+				return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>
@@ -174,27 +178,97 @@ namespace AeLa.Utilities.Eventful
 		public static void RemoveAllListeners()
 		{
 			// queue add action to be executed after event invocation
-			if (invocationDepth > 0)
+			ClearDict(paramlessListeners);
+			ClearDict(typedListeners);
+			ClearDict(targetedParamlessListeners);
+			ClearDict(targetedTypedListeners);
+		}
+
+		private static void ClearDict(ParamlessListenerDict dict)
+		{
+			foreach (var pooledList in dict.Values)
 			{
-				queuedActions.Enqueue(DeferredJob.RemoveAll());
-				return;
+				pooledList.Dispose();
 			}
 
-			listeners.Clear();
-			listenersWithParams.Clear();
-			targetedListeners.Clear();
-			targetedListenersWithParams.Clear();
+			dict.Clear();
+		}
+
+		private static void ClearDict(TypedListenerDict dict)
+		{
+			foreach (var listObj in dict.Values)
+			{
+				((IDisposable)listObj).Dispose();
+			}
+
+			dict.Clear();
 		}
 
 		/// <summary>
-		/// Executes all actions queued during event invocation.
+		/// Attempts to get the invocation list for the provided event
 		/// </summary>
-		private static void ExecuteActionQueue()
+		/// <param name="e">The target event</param>
+		/// <param name="list">The resulting list (if any)</param>
+		/// <returns>Whether a list for the event exists</returns>
+		private static bool TryGetEventList(string e, ParamlessListenerDict dict, out EventList list)
 		{
-			while (queuedActions.Count > 0)
-			{
-				queuedActions.Dequeue().Invoke();
-			}
+			return dict.TryGetValue(e, out list);
 		}
+
+		/// <summary>
+		/// Attempts to get the invocation list for the provided event
+		/// </summary>
+		/// <typeparam name="TEvent">The target event</typeparam>
+		/// <param name="list">The resulting list (if any)</param>
+		/// <returns>Whether a list for the event exists</returns>
+		private static bool TryGetEventList<TEvent>(TypedListenerDict dict, out EventList<TEvent> list)
+			where TEvent : struct
+		{
+			if (dict.TryGetValue(typeof(TEvent), out var listObj))
+			{
+				list = (EventList<TEvent>)listObj;
+				return true;
+			}
+
+			list = null;
+			return false;
+		}
+
+		/// <summary>
+		/// Gets an existing invocation list for the event, or creates a new one if none exists
+		/// </summary>
+		/// <param name="e">The target event</param>
+		/// <returns>The invocation list for the event</returns>
+		private static EventList GetOrCreateEventList(string e, ParamlessListenerDict dict)
+		{
+			if (!TryGetEventList(e, dict, out var list))
+			{
+				// list = PooledList<Action>.Get();
+				// todo: pool
+				list = new();
+				dict.Add(e, list);
+			}
+
+			return list;
+		}
+
+		/// <summary>
+		/// Gets an existing invocation list for the event, or creates a new one if none exists
+		/// </summary>
+		/// <typeparam name="TEvent">The target event</typeparam>
+		/// <returns>The invocation list for the event</returns>
+		private static EventList<TEvent> GetOrCreateEventList<TEvent>(TypedListenerDict dict) where TEvent : struct
+		{
+			if (!TryGetEventList<TEvent>(dict, out var list))
+			{
+				// list = PooledList<Action<TEvent>>.Get();
+				// todo: pool
+				list = new();
+				dict.Add(typeof(TEvent), list);
+			}
+
+			return list;
+		}
+
 	}
 }

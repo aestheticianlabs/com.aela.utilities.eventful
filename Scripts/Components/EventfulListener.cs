@@ -4,7 +4,7 @@ using UnityEngine.Events;
 namespace AeLa.Utilities.Eventful.Components
 {
 	/// <summary>
-	/// Invokes a UnityEvent when an Eventful event is sent
+	/// Invokes a UnityEvent when a parameterless Eventful event is sent
 	/// </summary>
 	public class EventfulListener : MonoBehaviour
 	{
