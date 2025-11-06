@@ -19,11 +19,11 @@ namespace AeLa.Utilities.Eventful.Tests
 
 			Assert.True(called, "Listener not called");
 			called = false;
-			
+
 			Eventful.Send(eventName);
 			Assert.False(called, "Targeted listener called on global event");
 			called = false;
-			
+
 			Eventful.Send(badTarget, eventName);
 			Assert.False(called, "Targeted listener called from wrong target");
 
@@ -41,7 +41,7 @@ namespace AeLa.Utilities.Eventful.Tests
 			// this should fail silently
 			Eventful.Send(target, e);
 
-			Eventful.AddListener(target, "notOurEvent", () => {});
+			Eventful.AddListener(target, "notOurEvent", () => { });
 
 			// this should fail silently
 			Eventful.Send(target, e);
@@ -99,10 +99,10 @@ namespace AeLa.Utilities.Eventful.Tests
 					Assert.Fail("Listeners called more than once (possibly not removed)");
 					break;
 			}
-			
+
 			Object.Destroy(target);
 		}
-		
+
 		[Test]
 		public void RemoveAllListenersForTarget()
 		{
@@ -132,7 +132,49 @@ namespace AeLa.Utilities.Eventful.Tests
 					Assert.Fail("Listeners called more than once (possibly not removed)");
 					break;
 			}
-			
+
+			Object.Destroy(target);
+		}
+
+		[Test]
+		public void RemoveAllListeners()
+		{
+			const string e1 = "event1";
+			const string e2 = "event2";
+			var target = new GameObject();
+			var callCount = 0;
+
+			const int listeners1 = 3;
+			const int listeners2 = 5;
+
+			for (int i = 0; i < listeners1; i++)
+			{
+				Eventful.AddListener(target, e1, () => callCount++);
+			}
+
+			for (int i = 0; i < listeners2; i++)
+			{
+				Eventful.AddListener(target, e2, () => callCount++);
+			}
+
+			Eventful.Send(e1);
+			Eventful.Send(e2);
+
+			Eventful.RemoveAllListeners();
+
+			Eventful.Send(e1);
+			Eventful.Send(e2);
+
+			switch (callCount)
+			{
+				case < listeners1 + listeners2:
+					Assert.Inconclusive("Not all listeners called");
+					break;
+				case > listeners1 + listeners2:
+					Assert.Fail("Listeners called more than once (possibly not removed)");
+					break;
+			}
+
 			Object.Destroy(target);
 		}
 
@@ -151,22 +193,22 @@ namespace AeLa.Utilities.Eventful.Tests
 				queuedListenerCalls++;
 				Eventful.RemoveAllListeners(target);
 			}
-			
+
 			void Listener()
 			{
 				calls++;
 				Eventful.RemoveListener(target, eventName, Listener);
 				Eventful.AddListener(target, eventName, QueuedListener);
 			}
-			
+
 			Eventful.AddListener(target, eventName, Listener);
 			Eventful.Send(target, eventName);
 			Eventful.Send(target, eventName);
 			Eventful.Send(target, eventName);
-			
+
 			Assert.AreEqual(calls, 1);
 			Assert.AreEqual(queuedListenerCalls, 1);
-			
+
 			Eventful.RemoveAllListeners();
 		}
 	}
