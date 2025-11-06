@@ -1,8 +1,7 @@
+// @formatter:off
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-
-// @formatter:off
 using PooledParamlessListenerDict = AeLa.Utilities.Eventful.PooledDictionary<string, AeLa.Utilities.Eventful.EventList>;
 using PooledTypedListenerDict = AeLa.Utilities.Eventful.PooledDictionary<System.Type, object>;
 // @formatter:on
@@ -64,7 +63,7 @@ namespace AeLa.Utilities.Eventful
 			AddListenerInternal(e, listener, pooledDict.Dictionary);
 		}
 
-		public static void AddListener<TEvent>(GameObject target, Action<TEvent> listener) where TEvent : struct
+		public static void AddListener<TEvent>(GameObject target, EventDelegate<TEvent> listener) where TEvent : struct
 		{
 			if (!target)
 			{
@@ -102,7 +101,8 @@ namespace AeLa.Utilities.Eventful
 			}
 		}
 
-		public static void RemoveListener<TEvent>(GameObject target, Action<TEvent> listener) where TEvent : struct
+		public static void RemoveListener<TEvent>(GameObject target, EventDelegate<TEvent> listener)
+			where TEvent : struct
 		{
 			// is null check prevents leaked managed shells when target has been destroyed but we're still tracking it
 			if (!target && target is null)

@@ -1,9 +1,5 @@
-// @formatter:off
 using System;
 using System.Collections.Generic;
-using ParamlessListenerDict = System.Collections.Generic.Dictionary<string, AeLa.Utilities.Eventful.EventList>;
-using TypedListenerDict = System.Collections.Generic.Dictionary<System.Type, object>;
-// @formatter:on
 
 namespace AeLa.Utilities.Eventful
 {
@@ -54,7 +50,7 @@ namespace AeLa.Utilities.Eventful
 			GetOrCreateEventList(e, dict).Add(listener);
 		}
 
-		private static void AddListenerInternal<TEvent>(Action<TEvent> listener, TypedListenerDict dict)
+		private static void AddListenerInternal<TEvent>(EventDelegate<TEvent> listener, TypedListenerDict dict)
 			where TEvent : struct
 		{
 			GetOrCreateEventList<TEvent>(dict).Add(listener);
@@ -74,7 +70,7 @@ namespace AeLa.Utilities.Eventful
 			}
 		}
 
-		private static void RemoveListenerInternal<TEvent>(Action<TEvent> listener, TypedListenerDict dict)
+		private static void RemoveListenerInternal<TEvent>(EventDelegate<TEvent> listener, TypedListenerDict dict)
 			where TEvent : struct
 		{
 			var e = typeof(TEvent);
@@ -136,7 +132,9 @@ namespace AeLa.Utilities.Eventful
 			{
 				if (list.IsInvoking)
 				{
-					throw new InvalidOperationException($"Can not remove all listeners while event list is being invoked");
+					throw new InvalidOperationException(
+						"Can not remove all listeners while event list is being invoked"
+					);
 				}
 
 				list.Dispose();
@@ -269,6 +267,5 @@ namespace AeLa.Utilities.Eventful
 
 			return list;
 		}
-
 	}
 }

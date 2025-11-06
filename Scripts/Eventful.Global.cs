@@ -1,10 +1,5 @@
 using System;
 
-// @formatter:off
-using ParamlessListenerDict = System.Collections.Generic.Dictionary<string, AeLa.Utilities.Eventful.EventList>;
-using TypedListenerDict = System.Collections.Generic.Dictionary<System.Type, object>;
-// @formatter:on
-
 namespace AeLa.Utilities.Eventful
 {
 	public static partial class Eventful
@@ -30,21 +25,24 @@ namespace AeLa.Utilities.Eventful
 		/// </summary>
 		/// <param name="e">The event to listen for</param>
 		/// <param name="listener">The function to be called when <paramref name="e"/> is sent</param>
-		public static void AddListener(string e, Action listener) => AddListenerInternal(e, listener, paramlessListeners);
+		public static void AddListener(string e, Action listener) =>
+			AddListenerInternal(e, listener, paramlessListeners);
 
 		/// <summary>
 		/// Adds a listener for a typed event <typeparamref name="TEvent"/>.
 		/// </summary>
 		/// <param name="listener">The function to be called when <typeparamref name="TEvent"/> is sent</param>
 		/// <typeparam name="TEvent">The event to listen for</typeparam>
-		public static void AddListener<TEvent>(Action<TEvent> listener) where TEvent : struct => AddListenerInternal(listener, typedListeners);
+		public static void AddListener<TEvent>(EventDelegate<TEvent> listener) where TEvent : struct =>
+			AddListenerInternal(listener, typedListeners);
 
 		/// <summary>
 		/// Removes the <paramref name="listener"/> for event <paramref name="e"/>
 		/// </summary>
 		/// <param name="e">The event to stop listening for</param>
 		/// <param name="listener">The listener to remove</param>
-		public static void RemoveListener(string e, Action listener) => RemoveListenerInternal(e, listener, paramlessListeners);
+		public static void RemoveListener(string e, Action listener) =>
+			RemoveListenerInternal(e, listener, paramlessListeners);
 
 		/// <summary>
 		/// Removes the provided typed event listener
@@ -52,7 +50,8 @@ namespace AeLa.Utilities.Eventful
 		/// <param name="listener">The listener to remove</param>
 		/// <typeparam name="TEvent">The typed event</typeparam>
 		/// <exception cref="NotImplementedException">Thrown if this is called from within another event invocation because I haven't implemented handling for that yet.</exception>
-		public static void RemoveListener<TEvent>(Action<TEvent> listener) where TEvent : struct => RemoveListenerInternal(listener, typedListeners);
+		public static void RemoveListener<TEvent>(EventDelegate<TEvent> listener) where TEvent : struct =>
+			RemoveListenerInternal(listener, typedListeners);
 
 		/// <summary>
 		/// Removes all listeners subscribed to event <paramref name="e"/>

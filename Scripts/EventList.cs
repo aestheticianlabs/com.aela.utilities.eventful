@@ -161,7 +161,7 @@ namespace AeLa.Utilities.Eventful
 		}
 	}
 
-	internal class EventList<TEvent> : EventListBase<Action<TEvent>> where TEvent : struct
+	internal class EventList<TEvent> : EventListBase<EventDelegate<TEvent>> where TEvent : struct
 	{
 		public void Send(TEvent eventData)
 		{
