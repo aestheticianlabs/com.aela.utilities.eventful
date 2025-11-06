@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [UNRELEASED]
 
-### TODO
-
-- Add tests for typed events
-
 ### Added
 
 - Events with data are now referenced by struct data type. We're calling these "typed events."

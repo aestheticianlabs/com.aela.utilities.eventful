@@ -39,7 +39,6 @@ namespace AeLa.Utilities.Eventful.Tests
 			Eventful.Send(new NumberEvent(numberValue));
 
 			Assert.True(called, "Listener not called");
-
 			Assert.AreEqual(numberValue, eventDataValue, nameof(eventDataValue));
 
 			Eventful.RemoveAllListeners();

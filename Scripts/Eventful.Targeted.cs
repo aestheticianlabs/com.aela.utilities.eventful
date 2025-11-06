@@ -118,7 +118,7 @@ namespace AeLa.Utilities.Eventful
 			// release target reference if it has no listeners
 			if (listeners.Dictionary.Count == 0)
 			{
-				targetedParamlessListeners.Remove(target);
+				targetedTypedListeners.Remove(target);
 				listeners.Dispose();
 			}
 		}

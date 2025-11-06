@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace AeLa.Utilities.Eventful.Tests
 {
-	public class TargetedEventTests
+	public class TargetedParameterlessEventTests
 	{
 		[Test]
 		public void Listen()
@@ -77,14 +77,13 @@ namespace AeLa.Utilities.Eventful.Tests
 			var target = new GameObject();
 
 			var callCount = 0;
+			const int listeners = 3;
 
-			void Listener() => callCount++;
-			void Listener2() => callCount++;
-			void Listener3() => callCount++;
+			for (int i = 0; i < listeners; i++)
+			{
+				Eventful.AddListener(target, eventName, () => callCount++);
+			}
 
-			Eventful.AddListener(target, eventName, Listener);
-			Eventful.AddListener(target, eventName, Listener2);
-			Eventful.AddListener(target, eventName, Listener3);
 			Eventful.Send(target, eventName);
 			Eventful.RemoveAllListeners(target, eventName);
 			Eventful.Send(target, eventName);
@@ -92,10 +91,10 @@ namespace AeLa.Utilities.Eventful.Tests
 
 			switch (callCount)
 			{
-				case < 3:
+				case < listeners:
 					Assert.Inconclusive("Not all listeners called");
 					break;
-				case > 3:
+				case > listeners:
 					Assert.Fail("Listeners called more than once (possibly not removed)");
 					break;
 			}
@@ -157,13 +156,13 @@ namespace AeLa.Utilities.Eventful.Tests
 				Eventful.AddListener(target, e2, () => callCount++);
 			}
 
-			Eventful.Send(e1);
-			Eventful.Send(e2);
+			Eventful.Send(target, e1);
+			Eventful.Send(target, e2);
 
 			Eventful.RemoveAllListeners();
 
-			Eventful.Send(e1);
-			Eventful.Send(e2);
+			Eventful.Send(target, e1);
+			Eventful.Send(target, e2);
 
 			switch (callCount)
 			{
