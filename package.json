@@ -1,6 +1,6 @@
 {
   "name": "com.aela.utilities.eventful",
-  "version": "1.2.2-unreleased",
+  "version": "1.2.3",
   "displayName": "Eventful",
   "description": "A flexible event system for Unity",
   "unity": "2020.3",
