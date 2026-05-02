@@ -4,7 +4,7 @@ using UnityEngine.Pool;
 
 namespace AeLa.Utilities.Eventful
 {
-	public struct PooledDictionary<TKey, TValue> : IDisposable
+	internal struct PooledDictionary<TKey, TValue> : IDisposable
 	{
 		public Dictionary<TKey, TValue> Dictionary { get; private set; }
 
